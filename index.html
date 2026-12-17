@@ -50,26 +50,53 @@ function moveStep(dx,dy){
  x=Math.max(8,Math.min(88,x+2.5));y=Math.max(28,Math.min(78,y+2.5));
  h.style.left=x+'%';h.style.top=y+'%';steps++;
  const onRoad=(y>59 && x>(42-(y-59)*0.45) && x<(58+(y-59)*0.45));
- // Encounter rolls happen per walking step, like classic handheld RPGs.
  const chance=onRoad?0.005:0.12;
  if(encounterCooldown>0)encounterCooldown--;
- else if(Math.random()<chance){heldDirection=null;randomEncounter();return}
+ else if(Math.random()<chance){stopMoving();randomEncounter();return}
  if(steps%12===0)log(onRoad?'You follow the quiet main road.':'You push through the tall grass.');
 }
-function startMoving(dx,dy){if(!$('battle').hidden)return;heldDirection={dx,dy};lastStepAt=0}
+function startMoving(dx,dy){if(!$('battle').hidden)return;heldDirection={dx,dy};lastStepAt=0;moveStep(dx,dy)}
 function stopMoving(){heldDirection=null}
 function movementLoop(now){
- if(heldDirection && $('battle').hidden && (now-lastStepAt>115)){
-  moveStep(heldDirection.dx,heldDirection.dy);lastStepAt=now;
- }
+ if(heldDirection && $('battle').hidden && now-lastStepAt>115){moveStep(heldDirection.dx,heldDirection.dy);lastStepAt=now}
  requestAnimationFrame(movementLoop);
 }
-requestAnimationFrame(movementLoop);
+function interact(){talk()}
+function talk(){
+ if(!stagCalmed){$('description').textContent='The meadow keeper looks worried. “A young ironhorn stag has been frightened into the fields. Find it in the tall grass and calm it down.”';$('quest').textContent='Quest: Find the frightened stag';log('Meadow Keeper: Follow the rustling in the tall grass. Be careful!')}
+ else if(!questTurnedIn){questTurnedIn=true;gold+=20;xp+=10;if(xp>=20){xp-=20;level++;log('Level up! You reached level '+level+'.')}$('description').textContent='The keeper thanks you for calming the young stag. The road beyond Cloverbrook leads toward the wider kingdom. This prototype ends here for now.';$('quest').textContent='Quest complete: The Frightened Stag';$('panelTitle').textContent='Quest Complete';log('Quest complete! The keeper rewards you with 20 gold and 10 XP.');stats()}
+ else log('Meadow Keeper: Thank you again for helping the young stag.')
+}
+function randomEncounter(){
+ if(!stagCalmed){startBattle('Ironhorn Fawn',18,5,12,6,'🦌','A frightened young ironhorn fawn bursts from the grass!');return}
+ const pool=[['Wild Grasshopper',14,3,8,4,'🦗','A giant grasshopper springs out of the grass!'],['Bramble Fox',22,6,14,7,'🦊','A wary bramble fox darts across your path!'],['Meadow Beetle',17,4,10,5,'🪲','A sturdy meadow beetle trundles toward you!']];
+ const e=pool[Math.floor(Math.random()*pool.length)];startBattle(...e);
+}
+function startBattle(name,hpValue,damage,xpReward,goldReward,emoji,message){
+ stopMoving();enemyName=name;enemyHp=hpValue;enemyDamage=damage;enemyReward=xpReward;enemyGold=goldReward;
+ $('foe').textContent=emoji;$('foe').style.display='block';$('battle').hidden=false;$('panelTitle').textContent='Wild Encounter';$('description').textContent=name+' appears! Choose a battle action.';$('hint').textContent=message;log(message);
+}
+function attack(){let d=7+Math.floor(Math.random()*5);enemyHp-=d;log('You attack '+enemyName+' for '+d+' damage.');if(enemyHp<=0){win();return}enemyTurn()}
+function guard(){guarding=true;log('You brace yourself for the next attack.');enemyTurn()}
+function enemyTurn(){let d=guarding?Math.max(1,Math.floor(enemyDamage/2)):enemyDamage;guarding=false;hp=Math.max(0,hp-d);stats();log(enemyName+' hits you for '+d+' damage.');if(hp===0){hp=15;stats();log('You retreat to the meadow edge and recover to 15 HP.');runAway()}}
+function win(){
+ $('foe').style.display='none';$('battle').hidden=true;encounterCooldown=3;xp+=enemyReward;gold+=enemyGold;log('You defeat '+enemyName+'! You earn '+enemyReward+' XP and '+enemyGold+' gold.');
+ if(enemyName==='Ironhorn Fawn'){stagCalmed=true;$('hint').textContent='The young stag is calm. Return to the meadow keeper.';$('panelTitle').textContent='Stag Calmed';$('description').textContent='You calmed the frightened fawn. Return to the meadow keeper to complete the quest.';$('quest').textContent='Quest: Return to the meadow keeper'}
+ else{$('hint').textContent='The meadow grows quiet again.';$('panelTitle').textContent='Victory';$('description').textContent='You won the encounter. Keep exploring the meadow.'}
+ while(xp>=20){xp-=20;level++;log('Level up! You reached level '+level+'.')}stats();
+}
+function runAway(){stopMoving();$('foe').style.display='none';$('battle').hidden=true;encounterCooldown=3;$('hint').textContent='You step away from the encounter.';log('You retreat safely.')}
+function rest(){hp=30;stats();log('You take a quiet moment and recover all your health.')}
 document.querySelectorAll('[data-dir]').forEach(btn=>{
  const [dx,dy]=btn.dataset.dir.split(',').map(Number);
- btn.addEventListener('pointerdown',e=>{e.preventDefault();btn.setPointerCapture(e.pointerId);startMoving(dx,dy)});
+ btn.addEventListener('pointerdown',e=>{e.preventDefault();startMoving(dx,dy)});
  btn.addEventListener('pointerup',stopMoving);
  btn.addEventListener('pointercancel',stopMoving);
  btn.addEventListener('lostpointercapture',stopMoving);
+ btn.addEventListener('contextmenu',e=>e.preventDefault());
 });
-></body></html>
+window.addEventListener('pointerup',stopMoving);
+window.addEventListener('blur',stopMoving);
+requestAnimationFrame(movementLoop);
+stats();
+</script></body></html>

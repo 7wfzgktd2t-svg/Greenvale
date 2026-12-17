@@ -40,20 +40,52 @@ footer{padding:12px 14px;background:#254a35;color:white;display:flex;justify-con
 <footer><span>Single-player adventure prototype · Chapter 1: The Meadow's Trouble</span><span id="quest">Quest: Speak with the meadow keeper</span></footer>
 </div>
 <script>
-let hp=30,xp=0,gold=12,level=1,enemyHp=0,guarding=false,steps=0,questDone=false;
+let hp=30,xp=0,gold=12,level=1,enemyHp=0,guarding=false,steps=0,stagCalmed=false,questTurnedIn=false;
 const $=id=>document.getElementById(id);
 function log(s){$('log').innerHTML=s+'<br>'+ $('log').innerHTML}
 function stats(){$('hp').textContent=hp;$('xp').textContent=xp;$('gold').textContent=gold;$('level').textContent=level}
 function move(dx,dy){let h=$('hero');let x=parseFloat(h.style.left)||48,y=parseFloat(h.style.top)||57;h.style.left=Math.max(8,Math.min(88,x+dx*5))+'%';h.style.top=Math.max(28,Math.min(78,y+dy*5))+'%';steps++;if(steps%3===0)log('You wander through the meadow. Wildflowers sway in the breeze.')}
 function interact(){talk()}
-function talk(){if(!questDone){$('description').textContent='The meadow keeper looks worried. “A young ironhorn stag has been frightened into the fields. Could you calm the creature?”';log('Meadow Keeper: Please investigate the rustling grass east of here.');$('quest').textContent='Quest: Find the frightened stag';}else{log('Meadow Keeper: Greenvale is safer thanks to you!');gold+=2;stats();}}
-function explore(){if($('battle').hidden){if(Math.random()<.68){startBattle()}else{gold+=3;log('You found a small pouch with 3 gold!');stats()}}}
-function startBattle(){enemyHp=18;$('foe').style.display='block';$('battle').hidden=false;$('panelTitle').textContent='Wild Encounter';$('description').textContent='A frightened young ironhorn stag blocks your path. Choose your move.';$('hint').textContent='A wild Ironhorn Fawn appears!';log('A wild Ironhorn Fawn approaches!');}
+function talk(){
+ if(!stagCalmed){
+  $('description').textContent='The meadow keeper looks worried. “A young ironhorn stag has been frightened into the fields. Find it and calm it down.”';
+  $('quest').textContent='Quest: Find the frightened stag';
+  log('Meadow Keeper: Follow the rustling in the tall grass. Be careful!');
+ }else if(!questTurnedIn){
+  questTurnedIn=true;gold+=20;xp+=10;
+  if(xp>=20){xp-=20;level++;log('Level up! You reached level '+level+'.')}
+  $('description').textContent='The keeper thanks you for calming the young stag. The road beyond Cloverbrook leads toward the wider kingdom. This prototype ends here for now.';
+  $('quest').textContent='Quest complete: The Frightened Stag';
+  $('panelTitle').textContent='Quest Complete';
+  log('Quest complete! The keeper rewards you with 20 gold and 10 XP. The stag is safe, and no more stag battles will spawn.');
+  stats();
+ }else{
+  log('Meadow Keeper: Thank you again for helping the young stag. The path to the wider kingdom awaits in a future chapter.');
+ }
+}
+function explore(){
+ if(!$('battle').hidden)return;
+ if(stagCalmed){
+  const finds=['You gather a bundle of useful meadow herbs.','You find a few interesting feathers near the creek.','You discover a pouch containing 3 gold.'];
+  const i=Math.floor(Math.random()*finds.length);if(i===2)gold+=3;log(finds[i]);stats();return;
+ }
+ if(Math.random()<.68)startBattle();else{gold+=3;log('You search the grass and find a small pouch with 3 gold.');stats()}
+}
+function startBattle(){enemyHp=18;$('foe').style.display='block';$('battle').hidden=false;$('panelTitle').textContent='Wild Encounter';$('description').textContent='A frightened young ironhorn stag blocks your path. Calm it down!';$('hint').textContent='A wild Ironhorn Fawn appears!';log('A wild Ironhorn Fawn approaches!')}
 function attack(){let d=7+Math.floor(Math.random()*5);enemyHp-=d;log('You strike for '+d+' damage.');if(enemyHp<=0){win();return}enemyTurn()}
 function guard(){guarding=true;log('You brace yourself for the next attack.');enemyTurn()}
-function enemyTurn(){let d=guarding?2:5;guarding=false;hp=Math.max(0,hp-d);stats();log('The fawn bumps you for '+d+' damage.');if(hp===0){hp=15;stats();log('You catch your breath and recover to 15 HP at the meadow edge.');}}
-function win(){ $('foe').style.display='none';$('battle').hidden=true;xp+=12;gold+=6;log('The fawn settles down. You earn 12 XP and 6 gold.');$('hint').textContent='The meadow is peaceful again.';$('panelTitle').textContent='Victory';$('description').textContent='The frightened fawn has calmed. Return to the meadow keeper.';if(xp>=20){xp-=20;level++;log('Level up! You reached level '+level+'.');}questDone=true;$('quest').textContent='Quest: Return to the meadow keeper';stats();}
-function runAway(){$('foe').style.display='none';$('battle').hidden=true;$('hint').textContent='You step away from the encounter.';log('You retreat safely.');}
-function rest(){hp=30;stats();log('You take a quiet moment and recover all your health.');}
+function enemyTurn(){let d=guarding?2:5;guarding=false;hp=Math.max(0,hp-d);stats();log('The fawn bumps you for '+d+' damage.');if(hp===0){hp=15;stats();log('You catch your breath and recover to 15 HP at the meadow edge.')}}
+function win(){
+ $('foe').style.display='none';$('battle').hidden=true;stagCalmed=true;xp+=12;gold+=6;
+ log('The fawn stops panicking and settles down. You earn 12 XP and 6 gold.');
+ $('hint').textContent='The young stag is calm. Return to the meadow keeper.';
+ $('panelTitle').textContent='Stag Calmed';
+ $('description').textContent='You did it! Return to the meadow keeper and speak with them to complete the quest.';
+ $('quest').textContent='Quest: Return to the meadow keeper';
+ if(xp>=20){xp-=20;level++;log('Level up! You reached level '+level+'.')}
+ stats();
+}
+function runAway(){$('foe').style.display='none';$('battle').hidden=true;$('hint').textContent='You step away from the encounter.';log('You retreat safely.')}
+function rest(){hp=30;stats();log('You take a quiet moment and recover all your health.')}
 stats();
 </script></body></html>

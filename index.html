@@ -23,7 +23,7 @@ main{padding:14px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(240p
 .panel h2{font-size:18px;margin:0 0 10px}.log{height:140px;overflow:auto;background:#f7f4eb;border-radius:10px;padding:10px;font-size:13px;line-height:1.5;margin:10px 0}
 button{border:0;border-radius:11px;padding:10px 12px;background:var(--green);color:white;font-weight:750;font-size:14px;cursor:pointer;touch-action:manipulation}
 button.secondary{background:#e8eddf;color:#31543b;border:1px solid #d5dfcf}button.gold{background:#b8872c}button:disabled{opacity:.45}
-.actions{display:flex;gap:8px;flex-wrap:wrap}.move{display:grid;grid-template-columns:repeat(3,48px);gap:5px;justify-content:center;margin:12px 0}.move button{padding:9px 0;font-size:18px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}.move{display:grid;grid-template-columns:repeat(3,48px);gap:5px;justify-content:center;margin:12px 0}.move button{padding:9px 0;font-size:18px;user-select:none;-webkit-user-select:none;touch-action:none}
 footer{padding:12px 14px;background:#254a35;color:white;display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12px}
 @media(max-width:720px){main{grid-template-columns:1fr}.scene{min-height:350px}.log{height:105px}footer{flex-wrap:wrap}}
 </style>
@@ -32,7 +32,7 @@ footer{padding:12px 14px;background:#254a35;color:white;display:flex;justify-con
 <header><div><h1>🌿 GREENVALE</h1><small>A Creature Kingdom Adventure</small></div><div class="stats"><span class="pill">❤️ <b id="hp">30</b>/30</span><span class="pill">⭐ Lv <b id="level">1</b></span><span class="pill">🪙 <b id="gold">12</b></span><span class="pill">✨ XP <b id="xp">0</b>/20</span></div></header>
 <main><section class="scene" aria-label="Greenvale meadow"><div class="sun"></div><div class="tallgrass"></div><div class="path"></div><div class="location" id="place">Cloverbrook Meadow</div><div class="sprite" id="npc">🧑‍🌾</div><div class="sprite" id="hero">🧙</div><div class="sprite" id="foe">🦌</div><div class="sceneHint" id="hint">A quiet meadow stretches beyond Cloverbrook. Something stirs in the tall grass.</div></section>
 <aside class="panel"><h2 id="panelTitle">Your Adventure</h2><p id="description">Welcome to Greenvale! Explore the meadow, meet its residents, and help protect the kingdom.</p>
-<div class="move"><span></span><button class="secondary" onclick="move(0,-1)">▲</button><span></span><button class="secondary" onclick="move(-1,0)">◀</button><button class="secondary" onclick="interact()">✦</button><button class="secondary" onclick="move(1,0)">▶</button><span></span><button class="secondary" onclick="move(0,1)">▼</button><span></span></div>
+<div class="move"><span></span><button class="secondary" data-dir="0,-1">▲</button><span></span><button class="secondary" data-dir="-1,0">◀</button><button class="secondary" onclick="interact()">✦</button><button class="secondary" data-dir="1,0">▶</button><span></span><button class="secondary" data-dir="0,1">▼</button><span></span></div>
 <div class="actions"><button class="gold" onclick="talk()">Talk</button><button class="secondary" onclick="rest()">Rest</button></div>
 <div class="log" id="log" aria-live="polite">Your journey begins in Greenvale Meadows.</div>
 <div id="battle" class="actions" hidden><button onclick="attack()">Attack</button><button class="secondary" onclick="guard()">Guard</button><button class="secondary" onclick="runAway()">Retreat</button></div>
@@ -40,46 +40,36 @@ footer{padding:12px 14px;background:#254a35;color:white;display:flex;justify-con
 <footer><span>Single-player adventure prototype · Chapter 1: The Meadow's Trouble</span><span id="quest">Quest: Speak with the meadow keeper</span></footer>
 </div>
 <script>
-let hp=30,xp=0,gold=12,level=1,enemyHp=0,enemyDamage=0,enemyName='',enemyReward=0,enemyGold=0,guarding=false,steps=0,stagCalmed=false,questTurnedIn=false,encounterCooldown=0;
+let hp=30,xp=0,gold=12,level=1,enemyHp=0,enemyDamage=0,enemyName='',enemyReward=0,enemyGold=0,guarding=false,steps=0,stagCalmed=false,questTurnedIn=false,encounterCooldown=0,heldDirection=null,lastStepAt=0;
 const $=id=>document.getElementById(id);
 function log(s){$('log').innerHTML=s+'<br>'+ $('log').innerHTML}
 function stats(){$('hp').textContent=hp;$('xp').textContent=xp;$('gold').textContent=gold;$('level').textContent=level}
-function move(dx,dy){
- if(!$('battle').hidden){log('Choose a battle action first.');return}
+function moveStep(dx,dy){
+ if(!$('battle').hidden)return;
  let h=$('hero'),x=parseFloat(h.style.left)||48,y=parseFloat(h.style.top)||57;
- x=Math.max(8,Math.min(88,x+dx*5));y=Math.max(28,Math.min(78,y+dy*5));
+ x=Math.max(8,Math.min(88,x+2.5));y=Math.max(28,Math.min(78,y+2.5));
  h.style.left=x+'%';h.style.top=y+'%';steps++;
  const onRoad=(y>59 && x>(42-(y-59)*0.45) && x<(58+(y-59)*0.45));
- const chance=onRoad?0.025:0.22;
+ // Encounter rolls happen per walking step, like classic handheld RPGs.
+ const chance=onRoad?0.005:0.12;
  if(encounterCooldown>0)encounterCooldown--;
- else if(Math.random()<chance)randomEncounter();
- else if(steps%4===0)log(onRoad?'You follow the quiet main road. The path is clear.':'You push through the tall grass. Something rustles nearby…');
+ else if(Math.random()<chance){heldDirection=null;randomEncounter();return}
+ if(steps%12===0)log(onRoad?'You follow the quiet main road.':'You push through the tall grass.');
 }
-function interact(){talk()}
-function talk(){
- if(!stagCalmed){$('description').textContent='The meadow keeper looks worried. “A young ironhorn stag has been frightened into the fields. Find it in the tall grass and calm it down.”';$('quest').textContent='Quest: Find the frightened stag';log('Meadow Keeper: Follow the rustling in the tall grass. Be careful!')}
- else if(!questTurnedIn){questTurnedIn=true;gold+=20;xp+=10;if(xp>=20){xp-=20;level++;log('Level up! You reached level '+level+'.')}$('description').textContent='The keeper thanks you for calming the young stag. The road beyond Cloverbrook leads toward the wider kingdom. This prototype ends here for now.';$('quest').textContent='Quest complete: The Frightened Stag';$('panelTitle').textContent='Quest Complete';log('Quest complete! The keeper rewards you with 20 gold and 10 XP.');stats()}
- else log('Meadow Keeper: Thank you again for helping the young stag.')
+function startMoving(dx,dy){if(!$('battle').hidden)return;heldDirection={dx,dy};lastStepAt=0}
+function stopMoving(){heldDirection=null}
+function movementLoop(now){
+ if(heldDirection && $('battle').hidden && (now-lastStepAt>115)){
+  moveStep(heldDirection.dx,heldDirection.dy);lastStepAt=now;
+ }
+ requestAnimationFrame(movementLoop);
 }
-function randomEncounter(){
- if(!stagCalmed){startBattle('Ironhorn Fawn',18,5,12,6,'🦌','A frightened young ironhorn fawn bursts from the grass!');return}
- const pool=[['Wild Grasshopper',14,3,8,4,'🦗','A giant grasshopper springs out of the grass!'],['Bramble Fox',22,6,14,7,'🦊','A wary bramble fox darts across your path!'],['Meadow Beetle',17,4,10,5,'🪲','A sturdy meadow beetle trundles toward you!']];
- const e=pool[Math.floor(Math.random()*pool.length)];startBattle(...e.slice(0,5),e[5],e[6]);
-}
-function startBattle(name,hpValue,damage,xpReward,goldReward,emoji,message){
- enemyName=name;enemyHp=hpValue;enemyDamage=damage;enemyReward=xpReward;enemyGold=goldReward;
- $('foe').textContent=emoji;$('foe').style.display='block';$('battle').hidden=false;$('panelTitle').textContent='Wild Encounter';$('description').textContent=name+' appears! Choose a battle action.';$('hint').textContent=message;log(message);
-}
-function attack(){let d=7+Math.floor(Math.random()*5);enemyHp-=d;log('You attack '+enemyName+' for '+d+' damage.');if(enemyHp<=0){win();return}enemyTurn()}
-function guard(){guarding=true;log('You brace yourself for the next attack.');enemyTurn()}
-function enemyTurn(){let d=guarding?Math.max(1,Math.floor(enemyDamage/2)):enemyDamage;guarding=false;hp=Math.max(0,hp-d);stats();log(enemyName+' hits you for '+d+' damage.');if(hp===0){hp=15;stats();log('You retreat to the meadow edge and recover to 15 HP.');runAway()}}
-function win(){
- $('foe').style.display='none';$('battle').hidden=true;encounterCooldown=3;xp+=enemyReward;gold+=enemyGold;log('You defeat '+enemyName+'! You earn '+enemyReward+' XP and '+enemyGold+' gold.');
- if(enemyName==='Ironhorn Fawn'){stagCalmed=true;$('hint').textContent='The young stag is calm. Return to the meadow keeper.';$('panelTitle').textContent='Stag Calmed';$('description').textContent='You calmed the frightened fawn. Return to the meadow keeper to complete the quest.';$('quest').textContent='Quest: Return to the meadow keeper'}
- else{$('hint').textContent='The meadow grows quiet again.';$('panelTitle').textContent='Victory';$('description').textContent='You won the encounter. Keep exploring the meadow.'}
- while(xp>=20){xp-=20;level++;log('Level up! You reached level '+level+'.')}stats();
-}
-function runAway(){$('foe').style.display='none';$('battle').hidden=true;encounterCooldown=3;$('hint').textContent='You step away from the encounter.';log('You retreat safely.')}
-function rest(){hp=30;stats();log('You take a quiet moment and recover all your health.')}
-stats();
-</script></body></html>
+requestAnimationFrame(movementLoop);
+document.querySelectorAll('[data-dir]').forEach(btn=>{
+ const [dx,dy]=btn.dataset.dir.split(',').map(Number);
+ btn.addEventListener('pointerdown',e=>{e.preventDefault();btn.setPointerCapture(e.pointerId);startMoving(dx,dy)});
+ btn.addEventListener('pointerup',stopMoving);
+ btn.addEventListener('pointercancel',stopMoving);
+ btn.addEventListener('lostpointercapture',stopMoving);
+});
+></body></html>
